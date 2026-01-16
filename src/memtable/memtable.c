@@ -19,6 +19,9 @@ struct MemTable {
     Entry** buckets;
 };
 
+static u32 hash_bytes(const u8* data, u32 len);
+static void memtable_insert(MemTable* mt, Entry* entry);
+
 MemTable* memtable_create(size max_bytes) {
     MemTable* mt = NULL;
     Entry** buckets = NULL;
