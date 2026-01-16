@@ -1,6 +1,6 @@
 static const size MEMTABLE_BUCKET_COUNT = 1024;
-// Internal MemTable structure
 
+// Internal MemTable structure
 typedef struct Entry {
     u8* key;
     u32 key_len;
@@ -19,8 +19,24 @@ struct MemTable {
     Entry** buckets;
 };
 
+// Borrowed view into memtable-owned memory, used to create a list of all the KV pairs in the memtable
+typedef struct {
+    const u8* key;
+    u32 key_len;
+
+    const u8* value;
+    u32 value_len;
+} KVRef;
+
+typedef struct {
+    KVRef* items;
+    size count;
+} KVList;
+
 static u32 hash_bytes(const u8* data, u32 len);
 static void memtable_insert(MemTable* mt, Entry* entry);
+static int kvref_cmp(const void* a, const void* b);
+static int memtable_to_sorted_kvlist(const MemTable* mt, KVList* out);
 
 MemTable* memtable_create(size max_bytes) {
     MemTable* mt = NULL;
@@ -162,4 +178,69 @@ static void memtable_insert(MemTable* mt, Entry* entry) {
 
     entry->next = mt->buckets[idx];
     mt->buckets[idx] = entry;
+}
+
+static int kvref_cmp(const void* a, const void* b) {
+    const KVRef* ka = (const KVRef*)a;
+    const KVRef* kb = (const KVRef*)b;
+
+    u32 min_len = (ka->key_len < kb->key_len) ? ka->key_len : kb->key_len;
+    int cmp = memcmp(ka->key, kb->key, min_len);
+    if (cmp != 0) {
+        return cmp;
+    }
+
+    if (ka->key_len < kb->key_len) return -1;
+    if (ka->key_len > kb->key_len) return 1;
+
+    return 0;
+}
+
+static int memtable_to_sorted_kvlist(const MemTable* mt, KVList* out) {
+    if (!mt || !out) {
+        return -1;
+    }
+
+    out->items = NULL;
+    out->count = 0;
+
+    size total_count = 0;
+    for (size i = 0; i < mt->bucket_count; i++) {
+        Entry* curr = mt->buckets[i];
+        while (curr) {
+            total_count++;
+            curr = curr->next;
+        }
+    }
+
+    if (total_count == 0) {
+        return 0;
+    }
+
+    out->items = malloc(sizeof(KVRef) * total_count);
+    if (!out->items) goto error;
+
+    size idx = 0;
+    for (size i = 0; i < mt->bucket_count; i++) {
+        Entry* curr = mt->buckets[i];
+        while (curr) {
+            out->items[idx].key = curr->key;
+            out->items[idx].key_len = curr->key_len;
+            out->items[idx].value = curr->value;
+            out->items[idx].value_len = curr->value_len;
+
+            idx++;
+            curr = curr->next;
+        }
+    }
+
+    qsort(out->items, total_count, sizeof(KVRef), kvref_cmp);
+    out->count = total_count;
+    return 0;
+
+    error:
+    free(out->items);
+    out->items = NULL;
+    out->count = 0;
+    return -1;
 }
