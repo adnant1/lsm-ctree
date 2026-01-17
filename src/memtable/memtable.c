@@ -19,15 +19,6 @@ struct MemTable {
     Entry** buckets;
 };
 
-// Borrowed view into memtable-owned memory, used to create a list of all the KV pairs in the memtable
-typedef struct {
-    const u8* key;
-    u32 key_len;
-
-    const u8* value;
-    u32 value_len;
-} KVRef;
-
 typedef struct {
     KVRef* items;
     size count;

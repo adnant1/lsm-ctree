@@ -1,11 +1,10 @@
 #include "base/base.h"
-#include "record/record.h"
+#include "base/types.h"
 #include "wal/wal.h"
 #include "memtable/memtable.h"
 #include "sstable/sstable.h"
 #include "db/db.h"
 
-#include "record/record.c"
 #include "wal/wal.c"
 #include "memtable/memtable.c"
 #include "sstable/sstable.c"
