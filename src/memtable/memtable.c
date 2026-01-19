@@ -136,6 +136,34 @@ int memtable_get(MemTable *mt, const u8* key, const u8** out_value, u32 key_len,
     return -1;
 }
 
+b32 memtable_full(const MemTable* mt) {
+    if (!mt) {
+        return 0;
+    }
+    
+    return (mt->used_bytes >= mt->max_bytes) ? 1 : 0;
+}
+
+void memtable_clear(MemTable* mt) {
+    if (!mt) {
+        return;
+    }
+
+    for (size i = 0; i < mt->bucket_count; i++) {
+        Entry* curr = mt->buckets[i];
+        while (curr) {
+            Entry* next = curr->next;
+            free(curr->key);
+            free(curr->value);
+            free(curr);
+            curr = next;
+        }
+        mt->buckets[i] = NULL;
+    }
+
+    mt->used_bytes = 0;
+}
+
 void memtable_destroy(MemTable* mt) {
     if (!mt) return;
 
