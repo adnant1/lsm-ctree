@@ -1,4 +1,4 @@
-static const u64 DEFAULT_MEMTABLE_BYTES = 4 * 1024 * 1024;
+static const u64 DEFAULT_MEMTABLE_BYTES = 1024 * 1024; // 1 MB
 
 // Internal database implementation
 
@@ -20,6 +20,8 @@ DB* db_open(const char* path) {
     if (!path) {
         return NULL;
     }
+
+    mkdir(path, 0755);
 
     DB* db = NULL;
     WAL* wal = NULL;
